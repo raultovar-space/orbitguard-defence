@@ -322,7 +322,7 @@ tr.late td{color:var(--faint)}
         <div class="brief-out" id="briefOut" hidden></div>
         <p class="fine" id="briefNote">A short operations summary of the alerts below.</p>
       </div>
-      <div class="block"><h3 class="sh">Tracking accuracy · checked with EU data</h3><p class="fine">Our predicted positions compared with the precise Sentinel-1 orbits published by the EU's Copernicus programme.</p><div id="euOrbits"></div></div>
+      <div class="block"><h3 class="sh">Accuracy vs EU orbits</h3><p class="fine">Our predicted positions compared with the precise Sentinel-1 orbits published by the EU's Copernicus programme.</p><div id="euOrbits"></div></div>
       <div class="block"><h3 class="sh">Alerts <span id="alertCount" class="fine"></span></h3><div class="alerts" id="alerts"></div></div>
     </section>
 
@@ -826,7 +826,7 @@ function renderOrbits(){
   if(EUO.state==="error")return say("The Copernicus orbit files can't be reached right now, so collision probability uses the assumed error.");
   if(EUO.state!=="ok")return say("Fetching the latest Sentinel-1 orbits…");
   const t=x=>new Date(x).toISOString().slice(5,16).replace("T"," ");
-  h.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>Satellite</th><th>Radial</th><th>In-track</th><th>Cross</th><th>Total</th></tr></thead><tbody>${EUO.rows.map(e=>`<tr><td>Sentinel-${e.id}</td><td>${fmtKm(e.r)}</td><td>${fmtKm(e.i)}</td><td>${fmtKm(e.c)}</td><td>${fmtKm(e.total)}</td></tr>`).join("")}</tbody></table></div>
+  h.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>Sat.</th><th>Radial</th><th>In-track</th><th>Cross</th><th>Total</th></tr></thead><tbody>${EUO.rows.map(e=>`<tr><td>S${e.id}</td><td>${fmtKm(e.r)}</td><td>${fmtKm(e.i)}</td><td>${fmtKm(e.c)}</td><td>${fmtKm(e.total)}</td></tr>`).join("")}</tbody></table></div>
   <p class="fine">RMS error for ${EUO.rows.map(e=>`${e.id}: ${t(e.from)}–${t(e.to).slice(6)} UTC, elements ${(e.age*24).toFixed(0)} h old`).join("; ")}. Used for these satellites' collision probability; other objects keep an assumed error. Contains modified Copernicus Sentinel data ${new Date().getUTCFullYear()}.</p>`;
 }
 
