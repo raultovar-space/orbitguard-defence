@@ -24,7 +24,7 @@ def embed_textures(s):
              .replace("__NIGHT__", uri(p("textures", "night.jpg"), "image/jpeg"))
              .replace("__WATER__", uri(p("textures", "water.jpg"), "image/jpeg")))
 
-d = open(p("defence.template.html"), encoding="utf-8").read()
+d = open(p("defence.template.html"), encoding="utf-8").read().replace("__GALILEO__", " ".join(open(p("galileo-status.json")).read().split()))
 
 hosted = (d.replace("__LOGO__", uri(p("logo-sm.png"), "image/png"))
            .replace("__DAY__", CDN + "earth-blue-marble.jpg")

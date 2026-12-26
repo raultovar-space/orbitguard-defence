@@ -53,9 +53,10 @@ If CelesTrak can't be reached, the app switches to a simulated 10,000-object cat
 |---|---|
 | **Copernicus precise orbits** (Sentinel-1 `AUX_RESORB`, from the public [`s1-orbits`](https://s1-orbits.s3.amazonaws.com/README.html) bucket) | Fetches the newest orbit files for Sentinel-1C and 1D, compares them with the SGP4 prediction, and shows the radial, in-track and cross-track error in Detect. That measured error replaces the assumed one in those satellites' collision probability. |
 | **Copernicus Sentinel satellites** | Screened as their own protected fleet. Sentinel-1C and 1D also count in the crisis-imaging passes. |
-| **Galileo** | Screened as part of the navigation fleet, and modelled in the GNSS outage test. OrbitGuard doesn't use Galileo signals or service data yet. |
+| **Copernicus image catalogue** ([Copernicus Data Space](https://dataspace.copernicus.eu)) | Shows the newest Sentinel-1 radar and Sentinel-2 optical image over the chosen city in Protect, with a link to view the area. |
+| **Galileo service status** ([European GNSS Service Centre](https://www.gsc-europa.eu/system-service-status/constellation-information)) | Satellites listed as not usable are left out of the position-fix test. This is a dated copy: refresh it with `python3 source/update_galileo.py`, then rebuild. OrbitGuard doesn't process Galileo signals. |
 
-The comparison needs live or loaded elements; it is off for the demo catalogue. Contains modified Copernicus Sentinel data.
+The orbit comparison needs live or loaded elements; it is off for the demo catalogue. Contains modified Copernicus Sentinel data.
 
 ## Limitations
 

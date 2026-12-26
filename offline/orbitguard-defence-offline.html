@@ -351,6 +351,11 @@ tr.late td{color:var(--faint)}
         <div class="sum" id="passSum"></div>
         <div class="passes" id="passes"></div>
       </div>
+      <div class="block">
+        <h3 class="sh">Latest EU satellite images</h3>
+        <p class="fine">The newest Copernicus images that cover this location. Free to open and download.</p>
+        <div class="passes" id="euImages"></div>
+      </div>
     </section>
 
     <!-- RESILIENCE -->
@@ -375,6 +380,7 @@ tr.late td{color:var(--faint)}
         <label class="rng" for="gpsLoss"><span>GPS satellites lost <b id="gpsPct">0%</b></span><input type="range" id="gpsLoss" min="0" max="100" step="5" value="0"></label>
         <label class="rng" for="galLoss"><span>Galileo satellites lost <b id="galPct">0%</b></span><input type="range" id="galLoss" min="0" max="100" step="5" value="0"></label>
         <div class="tbl-wrap"><table><thead><tr><th>Constellation</th><th>Visible</th><th>PDOP</th><th>Fix</th></tr></thead><tbody id="gnssBody"></tbody></table></div>
+        <p class="fine" id="galNote"></p>
       </section>
       <button type="button" class="btn ghost wide" id="resetScn">Reset all scenarios</button>
     </section>
@@ -1152,7 +1158,21 @@ async function computePasses(){
     b.innerHTML=`<time>${new Date(p.tmax).toISOString().slice(11,16)}Z</time><span></span><em>${p.max.toFixed(0)}° · ${fmtDur((p.tmax-now)/1000)}</em>`;b.querySelector("span").textContent=nameOf(p.i);
     b.addEventListener("click",()=>{select(p.i,true);closeSheetIfPhone(true)});host.appendChild(b)});
 }
-$("cityA").addEventListener("change",()=>{placeCity($("cityA").value);computePasses()});
+// newest Copernicus radar and optical scenes over the city, from the Copernicus Data Space catalogue
+const CDSE="https://catalogue.dataspace.copernicus.eu/odata/v1/Products";let imgToken=0;
+async function latestScene(coll,part,c){
+  const since=new Date(Date.now()-30*86400000).toISOString(),q=`Collection/Name eq '${coll}' and contains(Name,'${part}') and OData.CSC.Intersects(area=geography'SRID=4326;POINT(${c[3]} ${c[2]})') and ContentDate/Start gt ${since}`;
+  const j=JSON.parse(await getText(`${CDSE}?$filter=${encodeURIComponent(q)}&$orderby=${encodeURIComponent("ContentDate/Start desc")}&$top=1&$expand=Attributes`,30000)),v=j.value&&j.value[0];if(!v)return null;
+  const cl=(v.Attributes||[]).find(a=>a.Name==="cloudCover");return{sat:"Sentinel-"+v.Name.slice(1,3),t:Date.parse(v.ContentDate.Start),cloud:cl?+cl.Value:null}}
+async function loadImages(){
+  const tok=++imgToken,c=cityOf($("cityA").value),h=$("euImages");h.innerHTML='<p class="fine">Checking the Copernicus catalogue…</p>';
+  const res=await Promise.allSettled([latestScene("SENTINEL-1","GRDH",c),latestScene("SENTINEL-2","MSIL2A",c)]);if(tok!==imgToken)return;
+  if(res.every(x=>x.status==="rejected")){h.innerHTML='<p class="fine">The Copernicus catalogue can\'t be reached right now.</p>';return}
+  h.innerHTML="";["Radar","Optical"].forEach((kind,k)=>{const x=res[k],v=x.status==="fulfilled"?x.value:null;
+    if(!v){const p=document.createElement("p");p.className="fine";p.textContent=`${kind}: ${x.status==="fulfilled"?"no image in the last 30 days":"not available right now"}.`;h.appendChild(p);return}
+    const a=document.createElement("a");a.className="pass";a.target="_blank";a.rel="noopener";a.style.color="inherit";a.style.textDecoration="none";a.href=`https://browser.dataspace.copernicus.eu/?zoom=10&lat=${c[2]}&lng=${c[3]}`;
+    a.innerHTML=`<time>${new Date(v.t).toISOString().slice(5,16).replace("T"," ")}Z</time><span>${kind} · ${esc(v.sat)}</span><em>${v.cloud!=null?Math.round(v.cloud)+"% cloud":fmtDur((v.t-Date.now())/1000)}</em>`;h.appendChild(a)})}
+$("cityA").addEventListener("change",()=>{placeCity($("cityA").value);computePasses();loadImages()});
 
 /* ================= RESILIENCE: scenarios ================= */
 const ASAT_ALT=470,ASAT_INC=82.6; // Cosmos 1408-like target shell
@@ -1213,6 +1233,9 @@ function applyKnock(doRepaint){
   if(doRepaint){repaint()}
 }
 let GNSS_LAST="";
+// satellites the European GNSS Service Centre lists as not usable; saved at build time by source/update_galileo.py
+const GAL_STATUS={ "date": "2026-12-26", "listed": 32, "down": [ "GSAT0201", "GSAT0202", "GSAT0204", "GSAT0209", "GSAT0210" ] },GAL_DOWN=new Set(GAL_STATUS.down);
+function galUnusable(i){const m=/GSAT0\d{3}/.exec(CAT.name[i]||"");return !!m&&GAL_DOWN.has(m[0])}
 function pdop(los){if(los.length<4)return null;const N=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
   for(const u of los){const g=[-u[0],-u[1],-u[2],1];for(let r=0;r<4;r++)for(let c=0;c<4;c++)N[r][c]+=g[r]*g[c]}
   const A=N.map((row,r)=>[...row,...[0,1,2,3].map(c=>r===c?1:0)]);
@@ -1222,12 +1245,13 @@ function pdop(los){if(los.length<4)return null;const N=[[0,0,0,0],[0,0,0,0],[0,0
 function gnssUpdate(){
   if(!CAT)return;const c=cityOf($("cityG").value),obs={latitude:c[2]*D2R,longitude:c[3]*D2R,height:0.25},oe=satellite.geodeticToEcf(obs),ms=simNow(),gm=satellite.gstime(jdOf(ms)),r=[0,0,0];
   const sets={gps:[],galileo:[]};
-  ["gps","galileo"].forEach(g=>{const gi=GIDX[g];for(let i=0;i<CAT.n;i++){if(CAT.grp[i]!==gi||knocked[i]||!stateAt(i,ms,r))continue;
+  ["gps","galileo"].forEach(g=>{const gi=GIDX[g];for(let i=0;i<CAT.n;i++){if(CAT.grp[i]!==gi||knocked[i]||galUnusable(i)||!stateAt(i,ms,r))continue;
     const e=satellite.eciToEcf({x:r[0],y:r[1],z:r[2]},gm);if(satellite.ecfToLookAngles(obs,e).elevation*R2D<10)continue;
     sets[g].push(unit([e.x-oe.x,e.y-oe.y,e.z-oe.z]))}});
   const rows=[["GPS",sets.gps],["Galileo",sets.galileo],["GPS + Galileo",sets.gps.concat(sets.galileo)]];
   const q=p=>p==null?["No fix","#FF3B6B"]:p<2?["Excellent","#5BE3A1"]:p<4?["Good","#5BE3A1"]:p<6?["Moderate","#F5D76E"]:["Poor","#FF9F43"];
   $("gnssBody").innerHTML=rows.map(([nm,L])=>{const p=pdop(L),[lab,col]=q(p);return `<tr><td style="font-family:var(--f-body)">${nm}</td><td>${L.length}</td><td>${p==null?"—":p.toFixed(2)}</td><td><span class="fix" style="--c:${col}">${lab}</span></td></tr>`}).join("");
+  $("galNote").textContent=CAT.source==="demo"?"Simulated satellites. With live elements, Galileo satellites that are out of service are left out.":`Leaves out ${GAL_DOWN.size} Galileo satellites that the European GNSS Service Centre listed as not usable on ${GAL_STATUS.date}.`;
   const comb=pdop(rows[2][1]);GNSS_LAST=comb==null?"no position fix":`combined PDOP ${comb.toFixed(2)} with ${rows[2][1].length} satellites`;
 }
 ["gpsLoss","galLoss"].forEach(id=>$(id).addEventListener("input",()=>{applyKnock(true);gnssUpdate();if(!hi.has(id==="gpsLoss"?"gps":"galileo")){hi.add(id==="gpsLoss"?"gps":"galileo");repaint();renderRows()}}));
@@ -1392,7 +1416,7 @@ function boot(){
   let tab="detect";try{tab=localStorage.getItem("ogd:tab")||"detect"}catch(e){}
   const deep=(location.hash||"").slice(1).toLowerCase();if(["detect","reduce","protect","resilience","layers"].includes(deep))tab=deep;showTab(tab);
   setStatus("loading",`Demo <span class="long">catalog</span>`,"Connecting to CelesTrak for live elements…");
-  frame();
+  frame();loadImages();
   loadLive().then(c=>{if(c){install(c,false);const age=Math.round((Date.now()-c.fetched)/60000);
       setStatus("live",`Live <span class="long">· CelesTrak</span>`,`<strong>${fmt(c.n)} objects</strong> from CelesTrak (${c.groupsOk}/${c.groupsTotal} feeds), propagated with SGP4. Elements fetched ${age<1?"just now":age+" min ago"}.`);
       toast(`Live catalog: ${fmt(c.n)} objects from CelesTrak`)}
