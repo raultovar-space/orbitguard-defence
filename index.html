@@ -330,6 +330,7 @@ tr.late td{color:var(--faint)}
         <div class="brief-out" id="briefOut" hidden></div>
         <p class="fine" id="briefNote">A short operations summary of the alerts below.</p>
       </div>
+      <div class="block"><h3 class="sh">Tracking accuracy · checked with EU data</h3><p class="fine">Our predicted positions compared with the precise Sentinel-1 orbits published by the EU's Copernicus programme.</p><div id="euOrbits"></div></div>
       <div class="block"><h3 class="sh">Alerts <span id="alertCount" class="fine"></span></h3><div class="alerts" id="alerts"></div></div>
     </section>
 
@@ -345,7 +346,7 @@ tr.late td{color:var(--faint)}
       <div class="block" id="missions"></div>
       <div class="block">
         <h3 class="sh">Crisis imaging · next radar passes</h3>
-        <p class="fine">ICEYE radar sees through cloud and works at night, which matters in floods. A pass counts when the satellite climbs at least 40° above the horizon.</p>
+        <p class="fine">ICEYE and the EU's Sentinel-1C/1D carry radar that sees through cloud and works at night, which matters in floods. Sentinel-1 images are free and open. A pass counts when the satellite climbs at least 40° above the horizon.</p>
         <label class="fld" for="cityA"><span>Location</span><select id="cityA"></select></label>
         <div class="sum" id="passSum"></div>
         <div class="passes" id="passes"></div>
@@ -456,6 +457,7 @@ const GROUPS=[
   {id:"galileo",label:"Galileo",sub:"EU navigation · 23,222 km",color:"#6FA8FF",sec:"secNav",ct:"galileo",re:/(^GSAT0|GALILEO)/},
   {id:"glonass",label:"GLONASS",sub:"Russian navigation · 19,100 km",color:"#FF7A9C",sec:"secNav",ct:"glo-ops",re:/(GLONASS|^COSMOS 2\d{3} \(7\d\d)/},
   {id:"beidou",label:"BeiDou",sub:"Chinese navigation · MEO/IGSO/GEO",color:"#FFA94D",sec:"secNav",ct:"beidou",re:/BEIDOU/},
+  {id:"copernicus",label:"Copernicus Sentinels",sub:"EU Earth observation · 690–1,340 km",color:"#7FE3D0",sec:"secCon",ct:null,re:/^SENTINEL-(?!1B)\d/,big:1,orbits:1},
   {id:"geo",label:"GEO belt",sub:"Geostationary ring · 35,786 km",color:"#B3B8FF",sec:"secNav",ct:null,re:null},
   {id:"fy1c",label:"Fengyun-1C",sub:"2007 Chinese ASAT test",color:"#FF5A5F",sec:"secDeb",ct:"fengyun-1c-debris",re:/FENGYUN 1C DEB/,debris:1},
   {id:"c2251",label:"Cosmos 2251",sub:"2009 collision with Iridium 33",color:"#FF9F43",sec:"secDeb",ct:"cosmos-2251-debris",re:/COSMOS 2251 DEB/,debris:1},
@@ -470,7 +472,7 @@ const FAMOUS=[
   {id:"hst",label:"Hubble",sub:"Space telescope · since 1990",norad:20580,color:"#A0E7FF",alt:515,inc:28.47},
   {id:"landsat9",label:"Landsat 9",sub:"NASA / USGS land imaging",norad:49260,color:"#9BE7A0",alt:705,inc:98.2},
   {id:"terra",label:"Terra",sub:"NASA Earth observing",norad:25994,color:"#C6F68D",alt:705,inc:98.2},
-  {id:"s2b",label:"Sentinel-2B",sub:"ESA Copernicus imaging",norad:42063,color:"#7FE3D0",alt:786,inc:98.57},
+  {id:"s2b",label:"Sentinel-2B",sub:"ESA Copernicus imaging",norad:42063,color:"#7FE3D0",alt:786,inc:98.57,g:"copernicus"},
   {id:"noaa20",label:"NOAA-20",sub:"Polar weather satellite",norad:43013,color:"#FFB4E1",alt:824,inc:98.7},
   {id:"goes18",label:"GOES-18",sub:"Geostationary weather · 137°W",norad:51850,color:"#D8C8FF",geoLon:-137.2}
 ];
@@ -479,7 +481,8 @@ const MISSIONS=[
   {id:"crew",label:"Human spaceflight",service:"Crew safety on orbit",famous:["iss","css"],hbr:0.06,mass:420000,isp:300,on:true},
   {id:"nav",label:"Navigation & timing",service:"Positioning, bank and power-grid timing",groups:["gps","galileo"],hbr:0.015,mass:2000,isp:230,on:true},
   {id:"sar",label:"Crisis imaging (SAR)",service:"All-weather flood and damage mapping",groups:["iceye"],hbr:0.01,mass:100,isp:220,on:true},
-  {id:"eo",label:"Earth observation & science",service:"Land, climate and astronomy data",famous:["s2b","landsat9","terra","hst"],hbr:0.02,mass:2000,isp:220,on:true},
+  {id:"eu",label:"Copernicus (EU)",service:"EU flood, land, ocean and air-quality monitoring",groups:["copernicus"],hbr:0.01,mass:2000,isp:220,on:true},
+  {id:"eo",label:"Earth observation & science",service:"Land, climate and astronomy data",famous:["landsat9","terra","hst"],hbr:0.02,mass:2000,isp:220,on:true},
   {id:"wx",label:"Weather",service:"Forecasts and severe-weather warnings",famous:["noaa20","goes18"],hbr:0.02,mass:2500,isp:230,on:true}
 ];
 const CITIES=[["krakow","Kraków",50.0614,19.9366],["wroclaw","Wrocław",51.1079,17.0385],["nysa","Nysa",50.4747,17.3337],["gdansk","Gdańsk",54.352,18.6466],["warsaw","Warsaw",52.2297,21.0122],["rzeszow","Rzeszów",50.0412,21.9991],["kyiv","Kyiv",50.4501,30.5234],["valencia","Valencia",39.4699,-0.3763]];
@@ -599,7 +602,8 @@ function buildDemo(){
   for(let k=0;k<520;k++){let lon=R()<.65?hot[Math.floor(R()*hot.length)]+U(-6,6):U(-180,180);if(Math.abs(lon+137.2)<1.2)lon+=2.5;const dead=R()<.4;geoAt(`GEO OBJECT · ${k+1}`,"geo",lon,dead?U(0.5,14):U(0,0.1))}
   const cloud=(name,g,n,inc,ij,a0,a1,emax)=>{for(let k=0;k<n;k++)add(`${name} DEB · ${k+1}`,g,RE+U(a0,a1),U(0,emax),inc+U(-ij,ij),U(0,360),U(0,360),U(0,360),0,1)};
   cloud("FENGYUN 1C","fy1c",860,98.8,.5,650,1100,.025);cloud("COSMOS 2251","c2251",480,74,.6,550,1000,.02);cloud("IRIDIUM 33","i33",120,86.4,.4,600,900,.015);cloud("COSMOS 1408","c1408",20,82.6,.3,380,480,.004);
-  FAMOUS.forEach(f=>{if(f.geoLon!=null)geoAt(f.label,"",f.geoLon,0.02,f.norad);else add(f.label,"",RE+f.alt,0.0004,f.inc,U(0,360),U(0,360),U(0,360),f.norad)});
+  FAMOUS.forEach(f=>{if(f.geoLon!=null)geoAt(f.label,"",f.geoLon,0.02,f.norad);else add(f.label,f.g||"",RE+f.alt,0.0004,f.inc,U(0,360),U(0,360),U(0,360),f.norad)});
+  [["1A",693,98.18,0],["1C",693,98.18,120],["1D",693,98.18,240],["2A",786,98.57,60],["2C",786,98.57,240],["3A",803,98.65,0],["3B",803,98.65,140],["5P",824,98.74,0],["6A",1336,66.04,0],["6B",1336,66.04,30]].forEach(([id,alt,inc,M])=>add("SENTINEL-"+id,"copernicus",RE+alt,0.0002,inc,+id[0]*50,0,M));
   let k=0;
   while(L.length<10000){k++;const r=R();
     if(r<.55)add(`LEO PAYLOAD · ${k}`,"",RE+U(420,900),U(0,.003),97.2+U(0,1.8),U(0,360),U(0,360),U(0,360));
@@ -776,7 +780,7 @@ function install(c,append){
   SCR.alerts=[];SCR.done=false;
   repaint();renderRows();renderRegimes();renderAlerts();renderMissions();renderScenarios();updateHeader();
   $("mCount").textContent=fmt(n);ptGeo.attributes.position.needsUpdate=true;
-  scheduleScreen(60);schedulePasses(400);
+  scheduleScreen(60);schedulePasses(400);if(!append)checkOrbits();
 }
 function buildAssets(){
   const n=CAT.n;isAsset=new Uint8Array(n);missionOf=new Int8Array(n).fill(-1);
@@ -785,10 +789,61 @@ function buildAssets(){
   for(let i=0;i<n;i++)if(missionOf[i]>=0&&MISSIONS[missionOf[i]].on)isAsset[i]=1;
 }
 
+/* ================= Copernicus precise orbits: measure our real tracking error ================= */
+// Sentinel-1 restituted orbits (AUX_RESORB, good to about 10 cm) from the public s1-orbits bucket. We propagate the
+// catalog's own elements to the same instants; the difference is the position error, which then feeds the collision probability.
+const EUO_URL="https://s1-orbits.s3.amazonaws.com/",EUO_SATS=["1C","1D"],W_EARTH=7.2921159e-5;
+const EUO={token:0,state:"idle",rows:[],sig:new Map()};
+async function getText(url,ms){const ac=new AbortController(),to=setTimeout(()=>ac.abort(),ms);try{const r=await fetch(url,{signal:ac.signal});if(!r.ok)throw new Error(r.status);return await r.text()}finally{clearTimeout(to)}}
+async function latestOrbitFile(sat){
+  for(let d=0;d<3;d++){const day=new Date(Date.now()-d*86400000).toISOString().slice(0,10).replace(/-/g,"");
+    const x=await getText(`${EUO_URL}?list-type=2&prefix=AUX_RESORB/S${sat}_OPER_AUX_RESORB_OPOD_${day}`,15000),k=[...x.matchAll(/<Key>([^<]+\.EOF)<\/Key>/g)].map(m=>m[1]).sort();
+    if(k.length)return k[k.length-1]}
+  throw new Error("no recent orbit file")}
+function parseOrbit(xml){ // one state vector a minute: UTC, UT1, Earth-fixed position (km) and velocity (km/s)
+  const out=[],blocks=xml.split("<OSV>");
+  for(let i=1;i<blocks.length;i+=6){const b=blocks[i],num=t=>{const m=b.match(new RegExp("<"+t+"[^>]*>([^<]+)<"));return m?+m[1]/1000:NaN},tm=t=>{const m=b.match(new RegExp(t+"=([^<]+)<"));return m?Date.parse(m[1].slice(0,23)+"Z"):NaN};
+    const o={utc:tm("UTC"),ut1:tm("UT1"),r:[num("X"),num("Y"),num("Z")],v:[num("VX"),num("VY"),num("VZ")]};
+    if(/NOMINAL/.test(b)&&[o.utc,o.ut1,...o.r,...o.v].every(Number.isFinite))out.push(o)}
+  return out}
+function orbitError(satrec,osvs){ // RMS radial / in-track / cross-track error (km) of the elements against the precise orbit
+  let R=0,I=0,C=0,n=0;const epoch=(satrec.jdsatepoch-2440587.5)*86400000;let age=0;
+  for(const o of osvs){const p=satellite.sgp4(satrec,(o.utc-epoch)/60000);if(!p||!p.position)continue;
+    const g=satellite.gstime(jdOf(o.ut1)),c=Math.cos(g),s=Math.sin(g);
+    const r=[c*o.r[0]-s*o.r[1],s*o.r[0]+c*o.r[1],o.r[2]],w=[o.v[0]-W_EARTH*o.r[1],o.v[1]+W_EARTH*o.r[0],o.v[2]],v=[c*w[0]-s*w[1],s*w[0]+c*w[1],w[2]];
+    const d=[p.position.x-r[0],p.position.y-r[1],p.position.z-r[2]],Rh=unit(r),Ch=unit(cross(r,v)),Ih=cross(Ch,Rh);
+    R+=dot(d,Rh)**2;I+=dot(d,Ih)**2;C+=dot(d,Ch)**2;age+=Math.abs(o.utc-epoch)/86400000;n++}
+  if(!n)return null;R/=n;I/=n;C/=n;
+  return{r:Math.sqrt(R),i:Math.sqrt(I),c:Math.sqrt(C),total:Math.sqrt(R+I+C),sig:Math.max(0.05,Math.sqrt((R+I+C)/3)),age:age/n,n}}
+async function checkOrbits(){
+  const tok=++EUO.token,cat=CAT;EUO.sig.clear();EUO.rows=[];
+  if(cat.source==="demo"){EUO.state="demo";renderOrbits();return}
+  const sats=EUO_SATS.map(id=>({id,i:cat.name.findIndex(n=>new RegExp("^SENTINEL-"+id+"\\b","i").test(n||""))})).filter(x=>x.i>=0&&cat.kind[x.i]===0);
+  if(!sats.length){EUO.state="none";renderOrbits();return}
+  EUO.state="loading";renderOrbits();
+  const res=await Promise.allSettled(sats.map(async x=>{const osvs=parseOrbit(await getText(EUO_URL+await latestOrbitFile(x.id),40000)),e=orbitError(cat.satrec[x.i],osvs);if(!e)throw new Error("no usable states");
+    return{...e,id:x.id,norad:cat.norad[x.i],from:osvs[0].utc,to:osvs[osvs.length-1].utc}}));
+  if(tok!==EUO.token)return;
+  EUO.rows=res.filter(r=>r.status==="fulfilled").map(r=>r.value);EUO.rows.forEach(e=>EUO.sig.set(e.norad,{sig:e.sig,age:e.age}));
+  EUO.state=EUO.rows.length?"ok":"error";renderOrbits();if(EUO.rows.length)scheduleScreen(0);
+}
+function renderOrbits(){
+  const h=$("euOrbits"),say=t=>{h.innerHTML=`<p class="fine">${t}</p>`};
+  if(EUO.state==="demo")return say("Needs live elements. The demo catalog is simulated, so there is nothing real to check.");
+  if(EUO.state==="none")return say("Sentinel-1C and 1D aren't in this catalog.");
+  if(EUO.state==="error")return say("The Copernicus orbit files can't be reached right now, so collision probability uses the assumed error.");
+  if(EUO.state!=="ok")return say("Fetching the latest Sentinel-1 orbits…");
+  const t=x=>new Date(x).toISOString().slice(5,16).replace("T"," ");
+  h.innerHTML=`<div class="tbl-wrap"><table><thead><tr><th>Satellite</th><th>Radial</th><th>In-track</th><th>Cross</th><th>Total</th></tr></thead><tbody>${EUO.rows.map(e=>`<tr><td>Sentinel-${e.id}</td><td>${fmtKm(e.r)}</td><td>${fmtKm(e.i)}</td><td>${fmtKm(e.c)}</td><td>${fmtKm(e.total)}</td></tr>`).join("")}</tbody></table></div>
+  <p class="fine">RMS error for ${EUO.rows.map(e=>`${e.id}: ${t(e.from)}–${t(e.to).slice(6)} UTC, elements ${(e.age*24).toFixed(0)} h old`).join("; ")}. Used for these satellites' collision probability; other objects keep an assumed error. Contains modified Copernicus Sentinel data ${new Date().getUTCFullYear()}.</p>`;
+}
+
 /* ================= DETECT: conjunction + proximity screening ================= */
 let screenTimer=0;
 function scheduleScreen(ms){clearTimeout(screenTimer);screenTimer=setTimeout(runScreening,ms||0)}
-function sigmaOf(i,ms){return CAT.kind[i]===1?0.25:Math.min(5,0.5+0.3*Math.abs(ms-CAT.epoch[i])/86400000)}
+function sigmaOf(i,ms){if(CAT.kind[i]===1)return 0.25;
+  const age=Math.abs(ms-CAT.epoch[i])/86400000,m=EUO.sig.get(CAT.norad[i]); // measured against Copernicus precise orbits where we have them
+  return Math.min(5,m?m.sig+0.3*Math.max(0,age-m.age):0.5+0.3*age)}
 function pcOf(miss,sig,hbr){const s2=sig*sig;return Math.min(1,(hbr*hbr/(2*s2))*Math.exp(-miss*miss/(2*s2)))}
 function tierOf(type,miss,pc){if(type==="RPO")return miss<15?4:miss<30?3:2;
   if(pc>=1e-4||miss<0.2)return 4;if(pc>=1e-5||miss<1)return 3;if(pc>=1e-6||miss<2.5)return 2;return 1}
@@ -872,7 +927,7 @@ function computeThreat(){
   for(const [i,L] of by){const pcMax=Math.max(1e-12,...L.map(a=>a.pc||0)),elev=L.filter(a=>a.tier>=2).length,rpo=L.filter(a=>a.type==="RPO"),cl=L.find(a=>a.type==="CLOUD");
     let s=clamp((Math.log10(pcMax)+8)/4,0,1)*60+30*(1-Math.pow(0.6,elev))+(rpo.length?Math.max(...rpo.map(a=>a.tier))*10:0)+(cl?Math.min(55,14*Math.log2(1+cl.count)):0)+Math.max(...L.map(a=>a.tier))*2.5;
     threatScore[i]=Math.min(100,Math.round(s))}
-  const W={crew:1,nav:0.9,wx:0.8,sar:0.75,eo:0.7};let mx=0,nHot=0;
+  const W={crew:1,nav:0.9,wx:0.8,eu:0.8,sar:0.75,eo:0.7};let mx=0,nHot=0;
   for(const i of by.keys()){if(!isAsset[i])continue;const w=W[MISSIONS[missionOf[i]].id]||0.7;mx=Math.max(mx,threatScore[i]*w);if(threatScore[i]>=50)nHot++}
   const score=Math.min(100,Math.round(0.65*mx+35*Math.min(1,nHot/6)));
   FLEET={score,level:levelOf(score)[0]};
@@ -938,6 +993,7 @@ function situation(){
     screening:{protected_satellites:SCR.nAssets,look_ahead_hours:SCR.horizonH,conjunction_threshold_km:THR_CONJ,geo_keep_out_km:THR_RPO,
       alerts_by_tier:{critical:act.filter(a=>a.tier===4).length,high:act.filter(a=>a.tier===3).length,medium:act.filter(a=>a.tier===2).length,low:act.filter(a=>a.tier===1).length}},
     fleet_threat:{score:FLEET.score,level:FLEET.level},
+    tracking_error_vs_copernicus_precise_orbits:EUO.rows.map(e=>({satellite:"Sentinel-"+e.id,rms_error_km:+e.total.toFixed(2),element_age_hours:Math.round(e.age*24)})),
     top_alerts:act.slice(0,8).map(a=>({type:a.type==="RPO"?"proximity (possible inspector)":a.type==="CLOUD"?`debris cloud: ${a.count} fragment passes within ${THR_CLOUD} km, first ${fmtDur((a.first-now)/1000)}`:"conjunction",tier:TIERS[a.tier].label,asset:nameOf(a.a),
       fleet:a.mission>=0?MISSIONS[a.mission].label:"",object:nameOf(a.b),object_kind:kindOf(a.b),time_to_closest_approach:fmtDur((a.tca-now)/1000),
       miss_distance_km:+a.miss.toFixed(3),relative_speed_km_s:+a.vrel.toFixed(4),collision_probability:a.pc!=null?+a.pc.toExponential(2):null})),
@@ -1078,8 +1134,8 @@ let passTimer=0,passToken=0;
 function schedulePasses(ms){clearTimeout(passTimer);passTimer=setTimeout(computePasses,ms||0)}
 async function computePasses(){
   if(!CAT)return;const tok=++passToken,c=cityOf($("cityA").value),obs={latitude:c[2]*D2R,longitude:c[3]*D2R,height:0.2},t0=simNow(),H=24,step=30000,sats=[],r=[0,0,0];
-  for(let i=0;i<CAT.n;i++)if(CAT.grp[i]===GIDX.iceye)sats.push(i);
-  $("passSum").textContent=sats.length?"Computing passes…":"No ICEYE satellites in this catalog.";$("passes").innerHTML="";if(!sats.length)return;
+  for(let i=0;i<CAT.n;i++)if(CAT.grp[i]===GIDX.iceye||/^SENTINEL-1[CD]\b/i.test(CAT.name[i]))sats.push(i);
+  $("passSum").textContent=sats.length?"Computing passes…":"No ICEYE or Sentinel-1 satellites in this catalog.";$("passes").innerHTML="";if(!sats.length)return;
   const passes=[];let slice=performance.now();
   for(const i of sats){let inP=false,best=null;
     for(let t=t0;t<=t0+H*3600000;t+=step){if(!stateAt(i,t,r)){inP=false;continue}
